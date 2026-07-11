@@ -1,0 +1,355 @@
+-- MM2 TP Фарм (Coin_Server + Анти-AFK + Анти-флинг + Авто-обновление)
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local VirtualUser = game:GetService("VirtualUser")
+
+local player = Players.LocalPlayer
+local collecting = false
+local collectedCount = 0
+local maxCoins = 40
+local secretKey = "legitscriptcool"
+local isDead = false
+
+local function getCharacter()
+    return player.Character or player.CharacterAdded:Wait()
+end
+
+local character = getCharacter()
+local hrp = character:WaitForChild("HumanoidRootPart")
+local hum = character:WaitForChild("Humanoid")
+hum.AutoRotate = false
+
+local function updateCharacter()
+    character = player.Character
+    if not character then return false end
+    hrp = character:FindFirstChild("HumanoidRootPart")
+    hum = character:FindFirstChild("Humanoid")
+    if not hrp or not hum then return false end
+    hum.AutoRotate = false
+    hrp.CanCollide = false
+    return true
+end
+
+local function antiAFK()
+    pcall(function()
+        VirtualUser:CaptureController()
+        VirtualUser:ClickButton2(Vector2.new())
+    end)
+end
+
+spawn(function()
+    while true do
+        wait(30)
+        antiAFK()
+    end
+end)
+
+local function antiFling()
+    if not hrp or not hrp.Parent then return end
+    if hrp.Position.Y > 100 or hrp.Position.Y < -20 then
+        safeTeleport()
+        return
+    end
+    if hrp.Velocity and hrp.Velocity.Magnitude > 100 then
+        hrp.Velocity = Vector3.new(0, 0, 0)
+    end
+end
+
+spawn(function()
+    while true do
+        wait(0.1)
+        if collecting then
+            antiFling()
+        end
+    end
+end)
+
+local function safeTeleport()
+    if not hrp then return end
+    local safePos = Vector3.new(0, 35, 0)
+    hrp.CFrame = CFrame.new(safePos, safePos + Vector3.new(0, 0, 1))
+    hrp.Velocity = Vector3.new(0, 0, 0)
+    if hum then
+        hum.PlatformStand = true
+        wait(0.05)
+        hum.PlatformStand = false
+    end
+end
+
+RunService.Heartbeat:Connect(function()
+    if not character or not character.Parent then
+        character = player.Character
+        if character then updateCharacter() end
+    end
+    if not character then return end
+    for _, part in ipairs(character:GetDescendants()) do
+        if part:IsA("BasePart") then
+            part.CanCollide = false
+        end
+    end
+    if hrp and hrp.Parent and hrp.Position.Y < -10 then
+        safeTeleport()
+    end
+end)
+
+local function findCoins()
+    local found = {}
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj.Name == "Coin_Server" and obj:IsA("BasePart") and obj.Parent then
+            table.insert(found, obj)
+        end
+    end
+    return found
+end
+
+local function teleportToCoin(coin)
+    if not coin or not coin.Parent then return end
+    local targetPos = coin.Position + Vector3.new(0, 1.5, 0)
+    hrp.CFrame = CFrame.new(targetPos, coin.Position)
+    hrp.Velocity = Vector3.new(0, 0, 0)
+    hum.PlatformStand = true
+    wait(0.8)
+    hum.PlatformStand = false
+end
+
+local function respawn()
+    character:BreakJoints()
+    wait(1.5)
+    character = player.CharacterAdded:Wait()
+    updateCharacter()
+    isDead = false
+    collectedCount = 0
+    safeTeleport()
+end
+
+player.CharacterAdded:Connect(function(newChar)
+    isDead = true
+    collecting = false
+    character = newChar
+    updateCharacter()
+    collectedCount = 0
+    safeTeleport()
+    statusLabel.Text = "Статус: 💀 Смерть, жду респавн..."
+    statusLabel.TextColor3 = Color3.fromRGB(255, 200, 50)
+    startBtn.BackgroundColor3 = Color3.fromRGB(80, 200, 120)
+    startBtn.Text = "▶ СТАРТ"
+    wait(1)
+    isDead = false
+    statusLabel.Text = "Статус: ✅ Жив, нажми СТАРТ"
+    statusLabel.TextColor3 = Color3.fromRGB(100, 255, 100)
+end)
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "MM2Farm"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = player.PlayerGui
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 300, 0, 320)
+mainFrame.Position = UDim2.new(0.5, -150, 0.5, -160)
+mainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 35)
+mainFrame.BackgroundTransparency = 0.1
+mainFrame.BorderSizePixel = 0
+mainFrame.ClipsDescendants = true
+mainFrame.Parent = screenGui
+mainFrame.Active = true
+mainFrame.Draggable = true
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 15)
+corner.Parent = mainFrame
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 35)
+title.Position = UDim2.new(0, 0, 0, 5)
+title.BackgroundTransparency = 1
+title.Text = "🧊 MM2 Фарм"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.TextScaled = true
+title.Font = Enum.Font.GothamBold
+title.Parent = mainFrame
+
+local keyBox = Instance.new("TextBox")
+keyBox.Size = UDim2.new(0, 200, 0, 30)
+keyBox.Position = UDim2.new(0.5, -100, 0, 50)
+keyBox.BackgroundColor3 = Color3.fromRGB(40, 40, 60)
+keyBox.BorderSizePixel = 0
+keyBox.Text = ""
+keyBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+keyBox.TextScaled = true
+keyBox.Font = Enum.Font.Gotham
+keyBox.PlaceholderText = "Введите ключ..."
+keyBox.Parent = mainFrame
+
+local keyCorner = Instance.new("UICorner")
+keyCorner.CornerRadius = UDim.new(0, 10)
+keyCorner.Parent = keyBox
+
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Size = UDim2.new(1, -20, 0, 25)
+statusLabel.Position = UDim2.new(0, 10, 0, 95)
+statusLabel.BackgroundTransparency = 1
+statusLabel.Text = "Статус: Ожидание"
+statusLabel.TextColor3 = Color3.fromRGB(255, 200, 50)
+statusLabel.TextScaled = true
+statusLabel.Font = Enum.Font.Gotham
+statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+statusLabel.Parent = mainFrame
+
+local countLabel = Instance.new("TextLabel")
+countLabel.Size = UDim2.new(1, -20, 0, 25)
+countLabel.Position = UDim2.new(0, 10, 0, 125)
+countLabel.BackgroundTransparency = 1
+countLabel.Text = "🪙 0 / 40"
+countLabel.TextColor3 = Color3.fromRGB(255, 215, 0)
+countLabel.TextScaled = true
+countLabel.Font = Enum.Font.Gotham
+countLabel.TextXAlignment = Enum.TextXAlignment.Left
+countLabel.Parent = mainFrame
+
+local startBtn = Instance.new("TextButton")
+startBtn.Size = UDim2.new(0, 120, 0, 40)
+startBtn.Position = UDim2.new(0.5, -135, 0, 170)
+startBtn.BackgroundColor3 = Color3.fromRGB(80, 200, 120)
+startBtn.BorderSizePixel = 0
+startBtn.Text = "▶ СТАРТ"
+startBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+startBtn.TextScaled = true
+startBtn.Font = Enum.Font.GothamBold
+startBtn.Parent = mainFrame
+
+local startCorner = Instance.new("UICorner")
+startCorner.CornerRadius = UDim.new(0, 12)
+startCorner.Parent = startBtn
+
+local stopBtn = Instance.new("TextButton")
+stopBtn.Size = UDim2.new(0, 120, 0, 40)
+stopBtn.Position = UDim2.new(0.5, 15, 0, 170)
+stopBtn.BackgroundColor3 = Color3.fromRGB(200, 60, 60)
+stopBtn.BorderSizePixel = 0
+stopBtn.Text = "⏹ СТОП"
+stopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+stopBtn.TextScaled = true
+stopBtn.Font = Enum.Font.GothamBold
+stopBtn.Parent = mainFrame
+
+local stopCorner = Instance.new("UICorner")
+stopCorner.CornerRadius = UDim.new(0, 12)
+stopCorner.Parent = stopBtn
+
+local infoLabel = Instance.new("TextLabel")
+infoLabel.Size = UDim2.new(1, -20, 0, 25)
+infoLabel.Position = UDim2.new(0, 10, 0, 230)
+infoLabel.BackgroundTransparency = 1
+infoLabel.Text = "Ресет после 40 монет"
+infoLabel.TextColor3 = Color3.fromRGB(150, 150, 200)
+infoLabel.TextScaled = true
+infoLabel.Font = Enum.Font.Gotham
+infoLabel.TextXAlignment = Enum.TextXAlignment.Left
+infoLabel.Parent = mainFrame
+
+local function startFarming()
+    if isDead then
+        statusLabel.Text = "❌ Персонаж мёртв! Дождись респавна"
+        statusLabel.TextColor3 = Color3.fromRGB(255, 50, 50)
+        wait(1.5)
+        statusLabel.Text = "Статус: Ожидание"
+        statusLabel.TextColor3 = Color3.fromRGB(255, 200, 50)
+        return
+    end
+    
+    if collecting then return end
+    collecting = true
+    collectedCount = 0
+    countLabel.Text = "🪙 0 / 40"
+    statusLabel.Text = "Статус: 🔄 Фарм"
+    statusLabel.TextColor3 = Color3.fromRGB(100, 255, 100)
+    startBtn.BackgroundColor3 = Color3.fromRGB(255, 200, 50)
+    startBtn.Text = "▶ РАБОТАЕТ"
+    safeTeleport()
+    
+    while collecting do
+        if isDead then
+            collecting = false
+            startBtn.BackgroundColor3 = Color3.fromRGB(80, 200, 120)
+            startBtn.Text = "▶ СТАРТ"
+            break
+        end
+        
+        wait(0.1)
+        
+        if not character or not character.Parent then
+            character = player.Character
+            if character then updateCharacter() end
+            wait(0.2)
+            continue
+        end
+        
+        if not hrp or not hrp.Parent then
+            updateCharacter()
+            wait(0.1)
+            continue
+        end
+        
+        if hrp.Position.Y > 100 or hrp.Position.Y < -20 then
+            safeTeleport()
+            wait(0.3)
+            continue
+        end
+        
+        if collectedCount >= maxCoins then
+            statusLabel.Text = "Статус: 🔄 Ресет (собрано 40)"
+            respawn()
+            wait(1)
+            continue
+        end
+        
+        local coins = findCoins()
+        
+        if #coins == 0 then
+            statusLabel.Text = "Статус: ⏳ Нет Coin_Server, жду..."
+            wait(0.5)
+            continue
+        end
+        
+        local randomIndex = math.random(1, #coins)
+        local coin = coins[randomIndex]
+        
+        if coin and coin.Parent then
+            teleportToCoin(coin)
+            collectedCount = collectedCount + 1
+            countLabel.Text = "🪙 " .. collectedCount .. " / 40"
+            safeTeleport()
+        end
+        
+        wait(1.5)
+    end
+end
+
+local function stopFarming()
+    collecting = false
+    statusLabel.Text = "Статус: ⏹ Остановлен"
+    statusLabel.TextColor3 = Color3.fromRGB(255, 100, 100)
+    startBtn.BackgroundColor3 = Color3.fromRGB(80, 200, 120)
+    startBtn.Text = "▶ СТАРТ"
+    hrp.Velocity = Vector3.new(0, 0, 0)
+    hum.PlatformStand = false
+end
+
+startBtn.MouseButton1Click:Connect(function()
+    if keyBox.Text == secretKey then
+        startFarming()
+    else
+        statusLabel.Text = "❌ Неверный ключ!"
+        statusLabel.TextColor3 = Color3.fromRGB(255, 50, 50)
+        wait(1.5)
+        statusLabel.Text = "Статус: Ожидание"
+        statusLabel.TextColor3 = Color3.fromRGB(255, 200, 50)
+        keyBox.Text = ""
+    end
+end)
+
+stopBtn.MouseButton1Click:Connect(stopFarming)
+
+print("✅ Меню загружено!")
